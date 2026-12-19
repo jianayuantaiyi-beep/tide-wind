@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TIDE × WIND</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html{background:#0b1118;scroll-behavior:smooth}
+body{margin:0;background:#0b1118;color:#e8edf2;font-family:Arial,"Noto Sans JP",sans-serif;overflow-x:hidden}
+header{padding:16px 22px;border-bottom:1px solid #263442;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-size:21px;font-weight:bold;letter-spacing:2px;white-space:nowrap}
+.logo span{color:#49c5c2}
+main{width:min(1100px,100%);margin:auto;padding:18px}
+.panel,.card{background:#15222e;border:1px solid #263847;border-radius:12px;padding:16px;margin-bottom:16px;min-width:0}
+.label,.note,.status{color:#91a4b5;font-size:13px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+button,select{min-height:46px;background:#49c5c2;color:#071317;border:0;padding:11px 16px;border-radius:9px;font-weight:bold;font-size:15px;cursor:pointer}
+select{background:#263847;color:#e8edf2}
+#map{height:440px;width:100%;border-radius:10px;z-index:1;overflow:hidden}
+.coords{margin-top:12px;line-height:1.8;font-size:14px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.value{font-size:24px;font-weight:bold;margin:8px 0}
+.note{line-height:1.6}
+h2{font-size:20px;margin:22px 2px 12px}
+footer{text-align:center;color:#647789;padding:25px 16px;font-size:12px}
+button:focus-visible,select:focus-visible{outline:3px solid #b3fff5;outline-offset:2px}
+@media(max-width:650px){
+  header{padding:12px 14px}
+  .logo{font-size:18px;letter-spacing:1.4px}
+  header .label{font-size:10px;text-align:right}
+  main{padding:12px}
+  .panel,.card{padding:12px;border-radius:11px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button,select{width:100%;min-height:48px;padding:10px 8px;font-size:14px}
+  #map{height:clamp(320px,55svh,520px);border-radius:9px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .card{margin-bottom:0}
+  .value{font-size:clamp(20px,6vw,24px)}
+  .label{font-size:12px}
+  .note{font-size:12px}
+  h2{font-size:18px;margin:20px 2px 10px}
+  .coords{font-size:12px}
+  footer{padding:22px 12px}
+}
+@media(max-width:360px){
+  header .label{display:none}
+  main{padding:9px}
+  .panel,.card{padding:10px}
+  .grid{gap:7px}
+  .value{font-size:19px}
+}
+</style>
+</head>
+<body>
+<header><div class="logo">TIDE <span>×</span> WIND</div><div class="label">FISHING CONDITION</div></header>
+<main>
+<section class="panel">
+<strong>釣り場マップ</strong>
+<div class="controls"><button id="locateBtn">現在地を取得</button>
+<select id="layerSelect"><option value="satellite">衛星写真</option><option value="street">道路地図</option></select></div>
+<p class="note">地図をタップすると地点を選択できます。現在地取得にはブラウザの位置情報許可が必要です。</p>
+<div id="map"></div>
+<div class="coords">選択地点：<strong id="placeName">沖縄県・名護周辺（初期位置）</strong><br>
+緯度：<span id="lat">26.591600</span> ／ 経度：<span id="lng">127.977300</span>
+<div id="mapStatus" class="status">地図を読み込んでいます。</div></div>
+</section>
+<h2>釣行コンディション</h2>
+<div class="grid">
+<div class="card"><div class="label">潮位</div><div class="value">未取得</div><div class="note">潮汐データ接続後に表示</div></div>
+<div class="card"><div class="label">風速</div><div class="value">未取得</div><div class="note">気象データ接続後に表示</div></div>
+<div class="card"><div class="label">波高</div><div class="value">未取得</div><div class="note">波浪データ接続後に表示</div></div>
+<div class="card"><div class="label">気温</div><div class="value">未取得</div><div class="note">気象データ接続後に表示</div></div>
+</div>
+<p class="note" style="margin-top:14px">現段階は地図・地点選択・GPSの試作です。潮位、風、波、海底水深はまだ実データに接続していません。地図表示にはインターネット接続が必要です。</p>
+</main>
+<footer>TIDE × WIND — FISHING CONDITION SYSTEM</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const initial=[26.5916,127.9773];
+const map=L.map('map').setView(initial,11);
+const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri',maxZoom:19});
+const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});
+satellite.addTo(map);
+const marker=L.marker(initial).addTo(map).bindPopup('初期地点').openPopup();
+function setPoint(p,label){marker.setLatLng(p).bindPopup(label).openPopup();document.getElementById('lat').textContent=p.lat.toFixed(6);document.getElementById('lng').textContent=p.lng.toFixed(6);document.getElementById('placeName').textContent=label;document.getElementById('mapStatus').textContent='地点を選択しました。';}
+map.on('click',e=>setPoint(e.latlng,'地図で選択した地点'));
+document.getElementById('layerSelect').addEventListener('change',e=>{if(e.target.value==='satellite'){map.removeLayer(street);satellite.addTo(map);}else{map.removeLayer(satellite);street.addTo(map);}});
+document.getElementById('locateBtn').addEventListener('click',()=>{const s=document.getElementById('mapStatus');if(!navigator.geolocation){s.textContent='このブラウザでは位置情報を利用できません。';return;}s.textContent='現在地を取得しています…';navigator.geolocation.getCurrentPosition(pos=>{const p=[pos.coords.latitude,pos.coords.longitude];map.setView(p,15);setPoint(L.latLng(p[0],p[1]),'現在地');},()=>{s.textContent='位置情報を取得できません。ブラウザの許可設定とHTTPS接続を確認してください。';},{enableHighAccuracy:true,timeout:15000});});
+map.whenReady(()=>{document.getElementById('mapStatus').textContent='地図を読み込みました。地図をクリックして地点を選べます。';setTimeout(()=>map.invalidateSize(),150);});
+window.addEventListener('resize',()=>map.invalidateSize());
+if(window.matchMedia('(max-width: 650px)').matches){setTimeout(()=>map.invalidateSize(),400);}
+</script>
+</body>
+</html>
